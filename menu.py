@@ -26,6 +26,7 @@ def fetch_week(ids: dict, monday=None) -> str:
     r.raise_for_status()
     return r.text
 
+
 def parse_week(html: str) -> dict:
     """{(월, 일): (라벨, [(코너명, [메뉴 줄...]), ...])} 를 돌려준다."""
     soup = BeautifulSoup(html, "html.parser")
@@ -37,7 +38,10 @@ def parse_week(html: str) -> dict:
             continue
         corners = []
         for c in wrap.select(".weeListCont"):
-            name = re.sub(r"\s*코너$", "", c.select_one("h6").get_text(" ", strip=True))
+            h6 = c.select_one("h6")
+            if h6 is None:  # 학교가 아직 메뉴를 안 올린 칸(내용이 빈 div)
+                continue
+            name = re.sub(r"\s*코너$", "", h6.get_text(" ", strip=True))
             lines = []
             for li in c.select("ul li"):
                 pre = li.find("pre")
