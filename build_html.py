@@ -22,12 +22,13 @@ def line_html(line: str) -> str:
 
 def collect_weeks(now: dt.datetime, fetch=fetch_week):
     """토·일에는 다음 주 월요일 기준으로 가져온다.
-    두 식당 모두 다음 주 메뉴가 있을 때만 다음 주를 쓰고, 아니면 두 식당 모두 이번 주로 되돌린다."""
+    학교가 다음 주 날짜 칸을 내려주면 메뉴가 비어 있어도 다음 주를 쓰고,
+    날짜 칸 자체가 없으면(요청이 안 먹히면) 이번 주로 되돌린다."""
     if now.weekday() >= 5:  # 5=토, 6=일
         monday = (now + dt.timedelta(days=7 - now.weekday())).date()
         key = (monday.month, monday.day)
         nxt = {n: parse_week(fetch(ids, monday)) for n, ids in RESTAURANTS.items()}
-        if all(key in w and any(c for _, c in w.values()) for w in nxt.values()):
+        if all(key in w for w in nxt.values()):
             return nxt, True
     return {n: parse_week(fetch(ids)) for n, ids in RESTAURANTS.items()}, False
 
@@ -48,6 +49,7 @@ def build(weeks: dict, now: dt.datetime, note: str = "") -> str:
         sections = []
         for rname, week in weeks.items():
             corners = week.get(key, (None, []))[1]
+            posted = any(c for _, c in week.values())  # 이 식당이 이 주에 메뉴를 하나라도 올렸나
             if corners:
                 cards = "".join(
                     f'<div class="card"><h3>{html.escape(n)}</h3><ul>'
@@ -55,6 +57,8 @@ def build(weeks: dict, now: dt.datetime, note: str = "") -> str:
                     + "</ul></div>"
                     for n, lines in corners
                 )
+            elif not posted:
+                cards = '<p class="empty">학교 측에서 메뉴를 갱신하지 않았습니다.</p>'
             else:
                 cards = '<p class="empty">운영 없음 또는 메뉴 미등록</p>'
             sections.append(f"<section><h2>{html.escape(rname)}</h2>{cards}</section>")
