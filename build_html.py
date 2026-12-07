@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 from menu import RESTAURANTS, fetch_week, parse_week
 
 SOURCE = "https://www.skku.edu/skku/campus/support/welfare_11.do"
+REFRESH = "https://github.com/bryanpark2512/skku-menu/actions/workflows/pages.yml"  # 수동 갱신(Run workflow) 화면
 
 
 def line_html(line: str) -> str:
@@ -65,7 +66,7 @@ def build(weeks: dict, now: dt.datetime, note: str = "") -> str:
         panels.append(f'<div class="panel" data-md="{md}">{"".join(sections)}</div>')
 
     updated = now.strftime("%m/%d %H:%M")
-    return TEMPLATE.format(chips="".join(chips), panels="".join(panels), updated=updated, source=SOURCE, note=note)
+    return TEMPLATE.format(chips="".join(chips), panels="".join(panels), updated=updated, source=SOURCE, refresh=REFRESH, note=note)
 
 
 TEMPLATE = """<!doctype html>
@@ -99,7 +100,7 @@ footer a{{color:inherit}}
 <h1>성균관대 학식 · 중식{note}</h1>
 <div class="chips">{chips}</div>
 {panels}
-<footer>마지막 갱신 {updated} (KST) · 학교 사이트 기준이라 식당 사정으로 바뀔 수 있어요 · <a href="{source}">원본</a></footer>
+<footer>마지막 갱신 {updated} (KST) · 학교 사이트 기준이라 식당 사정으로 바뀔 수 있어요 · <a href="{source}">원본</a> · <a href="{refresh}">수동 갱신</a></footer>
 </main>
 <script>
 const kst=new Date(new Date().toLocaleString("en-US",{{timeZone:"Asia/Seoul"}}));
