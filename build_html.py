@@ -2,6 +2,8 @@
 import argparse
 import datetime as dt
 import html
+import json
+import os
 import re
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -9,7 +11,23 @@ from zoneinfo import ZoneInfo
 from menu import RESTAURANTS, fetch_week, parse_week
 
 SOURCE = "https://www.skku.edu/skku/campus/support/welfare_11.do"
-REFRESH = "https://github.com/bryanpark2512/skku-menu/actions/workflows/pages.yml"  # 수동 갱신(Run workflow) 화면
+REPO = "bryanpark2512/skku-menu"
+REFRESH = f"https://github.com/{REPO}/actions/workflows/pages.yml"  # 토큰이 없을 때 쓰는 수동 갱신 화면
+
+# 페이지 안의 '지금 갱신' 버튼. 누르면 GitHub Actions를 바로 실행한다. (__REPO__, __TOKEN__은 아래에서 채움)
+REFRESH_HTML = """<button id="rf" type="button">지금 갱신</button><script>
+document.getElementById("rf").onclick=async function(){const b=this;b.disabled=true;b.textContent="요청 중…";
+try{const r=await fetch("https://api.github.com/repos/__REPO__/actions/workflows/pages.yml/dispatches",{method:"POST",headers:{"Authorization":"Bearer __TOKEN__","Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"},body:JSON.stringify({ref:"main"})});
+b.textContent=r.status===204?"갱신 시작 · 1~2분 뒤 새로고침":"실패 ("+r.status+")";}catch(e){b.textContent="실패 (네트워크)";}
+setTimeout(()=>{b.disabled=false;b.textContent="지금 갱신"},120000);};
+</script>"""
+
+
+def refresh_block() -> str:
+    token = os.environ.get("REFRESH_TOKEN", "").strip()
+    if not token:  # 토큰이 없으면 예전처럼 GitHub 화면으로 가는 링크
+        return f'<a href="{REFRESH}">수동 갱신</a>'
+    return REFRESH_HTML.replace("__REPO__", REPO).replace("__TOKEN__", json.dumps(token)[1:-1])
 
 
 def line_html(line: str) -> str:
@@ -66,7 +84,7 @@ def build(weeks: dict, now: dt.datetime, note: str = "") -> str:
         panels.append(f'<div class="panel" data-md="{md}">{"".join(sections)}</div>')
 
     updated = now.strftime("%m/%d %H:%M")
-    return TEMPLATE.format(chips="".join(chips), panels="".join(panels), updated=updated, source=SOURCE, refresh=REFRESH, note=note)
+    return TEMPLATE.format(chips="".join(chips), panels="".join(panels), updated=updated, source=SOURCE, refresh=refresh_block(), note=note)
 
 
 TEMPLATE = """<!doctype html>
@@ -96,11 +114,12 @@ li.price{{justify-content:flex-end}}
 .empty{{color:var(--mute);font-size:14px}}
 footer{{margin-top:28px;color:var(--mute);font-size:12px}}
 footer a{{color:inherit}}
+#rf{{font:inherit;font-size:12px;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:999px;padding:3px 10px}}
 </style></head><body><main>
 <h1>성균관대 학식 · 중식{note}</h1>
 <div class="chips">{chips}</div>
 {panels}
-<footer>마지막 갱신 {updated} (KST) · 학교 사이트 기준이라 식당 사정으로 바뀔 수 있어요 · <a href="{source}">원본</a> · <a href="{refresh}">수동 갱신</a></footer>
+<footer>마지막 갱신 {updated} (KST) · 학교 사이트 기준이라 식당 사정으로 바뀔 수 있어요 · <a href="{source}">원본</a> · {refresh}</footer>
 </main>
 <script>
 const kst=new Date(new Date().toLocaleString("en-US",{{timeZone:"Asia/Seoul"}}));
